@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Compare two images side-by-side using SSIM structural similarity analysis with interactive visual results." />
+    <title>Image Similarity Suite — SSIM Comparison</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+    <style>
+        /* ===== RESET & BASE ===== */
+        *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+        html { font-size: 16px; scroll-behavior: smooth; }
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: #0a0a1a;
+            color: #e0e0e0;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* ===== ANIMATED BACKGROUND ===== */
+        body::before {
+            content: '';
+            position: fixed; inset: 0;
+            background:
+                radial-gradient(ellipse 600px 400px at 20% 30%, rgba(99, 102, 241, 0.08) 0%, transparent 70%),
+                radial-gradient(ellipse 500px 350px at 80% 70%, rgba(16, 185, 129, 0.06) 0%, transparent 70%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ===== HEADER ===== */
+        .header {
+            position: relative; z-index: 1;
+            text-align: center;
+            padding: 3rem 1rem 1.5rem;
+        }
+        .header h1 {
+            font-size: 2.2rem;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            background: linear-gradient(135deg, #818cf8 0%, #34d399 50%, #60a5fa 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header p {
+            margin-top: 0.5rem;
+            color: #94a3b8;
+            font-size: 0.95rem;
+            font-weight: 300;
+        }
+
+        /* ===== GLASS CARD ===== */
+        .card {
+            position: relative; z-index: 1;
+            max-width: 960px;
+            margin: 0 auto 2rem;
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(99, 102, 241, 0.15);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-radius: 20px;
+            padding: 2rem;
+            box-shadow:
+                0 0 60px rgba(99, 102, 241, 0.06),
+                0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        /* ===== UPLOAD FORM ===== */
+        .upload-form {
+            display: flex; flex-wrap: wrap; gap: 1.5rem;
+            justify-content: center; align-items: stretch;
+        }
+
+        .dropzone {
+            flex: 1 1 320px;
+            max-width: 420px;
+            border: 2px dashed rgba(99, 102, 241, 0.35);
+            border-radius: 16px;
+            padding: 2rem 1rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: rgba(30, 41, 59, 0.4);
+            position: relative;
+            overflow: hidden;
+        }
+        .dropzone:hover, .dropzone.dragover {
+            border-color: #818cf8;
+            background: rgba(99, 102, 241, 0.08);
+            box-shadow: 0 0 30px rgba(99, 102, 241, 0.12);
+        }
+        .dropzone input[type="file"] {
+            position: absolute; inset: 0;
+            opacity: 0; cursor: pointer;
+        }
+        .dropzone .icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+        .dropzone .label {
+            font-size: 0.9rem; color: #94a3b8; font-weight: 400;
+        }
+        .dropzone .filename {
+            margin-top: 0.5rem;
+            font-size: 0.8rem; color: #818cf8; font-weight: 500;
+            word-break: break-all;
+        }
+        .dropzone .preview-thumb {
+            max-width: 100%; max-height: 160px;
+            border-radius: 10px; margin-top: 0.75rem;
+            object-fit: contain;
+            border: 1px solid rgba(99,102,241,0.2);
+        }
+
+        /* ===== BUTTON ===== */
+        .btn-compare {
+            width: 100%;
+            max-width: 320px;
+            margin: 0 auto;
+            display: block;
+            padding: 0.85rem 2rem;
+            font-family: inherit;
+            font-size: 1rem; font-weight: 600;
+            color: #fff;
+            background: linear-gradient(135deg, #6366f1 0%, #10b981 100%);
+            border: none; border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 20px rgba(99, 102, 241, 0.3);
+            letter-spacing: 0.02em;
+        }
+        .btn-compare:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 30px rgba(99, 102, 241, 0.45);
+        }
+        .btn-compare:active { transform: translateY(0); }
+
+        /* ===== ERROR ===== */
+        .error-msg {
+            text-align: center;
+            background: rgba(239, 68, 68, 0.12);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: #fca5a5;
+            padding: 0.75rem 1.5rem;
+            border-radius: 10px;
+            margin-bottom: 1.5rem;
+            font-size: 0.9rem;
+        }
+
+        /* ===== SCORE BADGE ===== */
+        .score-section {
+            text-align: center;
+            margin: 2rem 0 1.5rem;
+        }
+        .score-badge {
+            display: inline-block;
+            padding: 0.8rem 2.5rem;
+            border-radius: 50px;
+            font-size: 1.6rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            animation: pulse-glow 2.5s ease-in-out infinite alternate;
+        }
+        .score-high   { background: rgba(16,185,129,0.15); color: #34d399; border: 2px solid rgba(16,185,129,0.4); }
+        .score-mid    { background: rgba(251,191,36,0.15); color: #fbbf24; border: 2px solid rgba(251,191,36,0.4); }
+        .score-low    { background: rgba(239,68,68,0.15); color: #f87171; border: 2px solid rgba(239,68,68,0.4); }
+        @keyframes pulse-glow {
+            0% { box-shadow: 0 0 12px rgba(99,102,241,0.15); }
+            100% { box-shadow: 0 0 28px rgba(99,102,241,0.3); }
+        }
+        .score-label {
+            display: block;
+            margin-top: 0.5rem;
+            font-size: 0.85rem;
+            color: #64748b;
+            font-weight: 400;
+        }
+
+        /* ===== RESULTS GRID ===== */
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 1.25rem;
+            margin-top: 1.5rem;
+        }
+        .result-panel {
+            background: rgba(30, 41, 59, 0.5);
+            border: 1px solid rgba(99,102,241,0.1);
+            border-radius: 14px;
+            overflow: hidden;
+            transition: transform 0.25s ease, box-shadow 0.25s ease;
+        }
+        .result-panel:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+        }
+        .result-panel img {
+            width: 100%;
+            display: block;
+            aspect-ratio: 4/3;
+            object-fit: contain;
+            background: #111827;
+        }
+        .result-panel .panel-title {
+            padding: 0.65rem 1rem;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: #cbd5e1;
+            text-align: center;
+            border-top: 1px solid rgba(99,102,241,0.1);
+            background: rgba(15,23,42,0.6);
+        }
+
+        /* ===== FOOTER ===== */
+        .footer {
+            position: relative; z-index: 1;
+            text-align: center;
+            padding: 2rem 1rem;
+            font-size: 0.8rem;
+            color: #475569;
+        }
+        .footer a { color: #818cf8; text-decoration: none; }
+        .footer a:hover { text-decoration: underline; }
+
+        /* ===== RESPONSIVE ===== */
+        @media (max-width: 640px) {
+            .header h1 { font-size: 1.6rem; }
+            .card { padding: 1.25rem; margin: 0 0.75rem 2rem; }
+            .score-badge { font-size: 1.3rem; padding: 0.6rem 1.8rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ===== HEADER ===== -->
+    <header class="header">
+        <h1>Image Similarity Suite</h1>
+        <p>Upload two images to analyze structural similarity using SSIM</p>
+    </header>
+
+    <!-- ===== MAIN CARD ===== -->
+    <main class="card">
+
+        {% if error %}
+        <div class="error-msg" id="error-message">{{ error }}</div>
+        {% endif %}
+
+        <!-- Upload Form -->
+        <form action="/compare" method="POST" enctype="multipart/form-data" id="upload-form">
+            <div class="upload-form">
+                <div class="dropzone" id="dropzone1">
+                    <input type="file" name="image1" accept="image/*" id="file1" required />
+                    <div class="icon">🖼️</div>
+                    <div class="label">Drop or click to select <strong>Image 1</strong></div>
+                    <div class="filename" id="name1"></div>
+                    <img class="preview-thumb" id="thumb1" style="display:none" alt="Preview 1" />
+                </div>
+                <div class="dropzone" id="dropzone2">
+                    <input type="file" name="image2" accept="image/*" id="file2" required />
+                    <div class="icon">🖼️</div>
+                    <div class="label">Drop or click to select <strong>Image 2</strong></div>
+                    <div class="filename" id="name2"></div>
+                    <img class="preview-thumb" id="thumb2" style="display:none" alt="Preview 2" />
+                </div>
+            </div>
+            <br />
+            <button type="submit" class="btn-compare" id="compare-btn">
+                Compare Images
+            </button>
+        </form>
+
+        {% if results %}
+        <!-- ===== SCORE ===== -->
+        <div class="score-section">
+            {% set s = results.score_raw %}
+            <span class="score-badge {% if s >= 80 %}score-high{% elif s >= 50 %}score-mid{% else %}score-low{% endif %}">
+                {{ results.score }}%
+            </span>
+            <span class="score-label">Structural Similarity Index (SSIM)</span>
+        </div>
+
+        <!-- ===== RESULTS GRID ===== -->
+        <div class="results-grid">
+            <div class="result-panel">
+                <img src="data:image/png;base64,{{ results.img1 }}" alt="Annotated Image 1" />
+                <div class="panel-title">Image 1 — Annotated</div>
+            </div>
+            <div class="result-panel">
+                <img src="data:image/png;base64,{{ results.img2 }}" alt="Annotated Image 2" />
+                <div class="panel-title">Image 2 — Annotated</div>
+            </div>
+            <div class="result-panel">
+                <img src="data:image/png;base64,{{ results.heatmap }}" alt="JET Heatmap" />
+                <div class="panel-title">Difference Heatmap (JET)</div>
+            </div>
+            <div class="result-panel">
+                <img src="data:image/png;base64,{{ results.clean1 }}" alt="Cleaned Image 1" />
+                <div class="panel-title">Binary Threshold — Image 1</div>
+            </div>
+            <div class="result-panel">
+                <img src="data:image/png;base64,{{ results.clean2 }}" alt="Cleaned Image 2" />
+                <div class="panel-title">Binary Threshold — Image 2</div>
+            </div>
+            <div class="result-panel">
+                <img src="data:image/png;base64,{{ results.filled }}" alt="Highlighted Differences" />
+                <div class="panel-title">Highlighted Differences</div>
+            </div>
+        </div>
+        {% endif %}
+
+    </main>
+
+    <!-- ===== FOOTER ===== -->
+    <footer class="footer">
+        Built with OpenCV &amp; scikit-image &middot;
+        <a href="https://github.com/BnEhab2" target="_blank" rel="noopener">BnEhab2</a>
+    </footer>
+
+    <!-- ===== JS: Preview & Drag-Drop ===== -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const zones = [
+                { zone: 'dropzone1', input: 'file1', name: 'name1', thumb: 'thumb1' },
+                { zone: 'dropzone2', input: 'file2', name: 'name2', thumb: 'thumb2' },
+            ];
+
+            zones.forEach(({ zone, input, name, thumb }) => {
+                const zoneEl  = document.getElementById(zone);
+                const inputEl = document.getElementById(input);
+                const nameEl  = document.getElementById(name);
+                const thumbEl = document.getElementById(thumb);
+
+                // Drag visual feedback
+                ['dragenter', 'dragover'].forEach(e =>
+                    zoneEl.addEventListener(e, ev => { ev.preventDefault(); zoneEl.classList.add('dragover'); })
+                );
+                ['dragleave', 'drop'].forEach(e =>
+                    zoneEl.addEventListener(e, ev => { ev.preventDefault(); zoneEl.classList.remove('dragover'); })
+                );
+
+                // Handle drop
+                zoneEl.addEventListener('drop', ev => {
+                    if (ev.dataTransfer.files.length) {
+                        inputEl.files = ev.dataTransfer.files;
+                        showPreview(inputEl.files[0], nameEl, thumbEl);
+                    }
+                });
+
+                // Handle click-select
+                inputEl.addEventListener('change', () => {
+                    if (inputEl.files.length) showPreview(inputEl.files[0], nameEl, thumbEl);
+                });
+            });
+
+            function showPreview(file, nameEl, thumbEl) {
+                nameEl.textContent = file.name;
+                const reader = new FileReader();
+                reader.onload = e => { thumbEl.src = e.target.result; thumbEl.style.display = 'block'; };
+                reader.readAsDataURL(file);
+            }
+
+            // Submit loading state
+            document.getElementById('upload-form').addEventListener('submit', () => {
+                const btn = document.getElementById('compare-btn');
+                btn.textContent = 'Analyzing...';
+                btn.disabled = true;
+                btn.style.opacity = '0.7';
+            });
+        });
+    </script>
+</body>
+</html>

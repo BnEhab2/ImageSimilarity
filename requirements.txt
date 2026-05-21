@@ -1,0 +1,6 @@
+# Core
+flask>=3.0.0
+opencv-python>=4.8.0
+numpy>=1.21.0
+scikit-image>=0.21.0
+matplotlib>=3.7.0
